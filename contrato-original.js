@@ -9,7 +9,7 @@ function ensure(h){if(y+h>270)page();}
 function paragraph(s){font();const ls=doc.splitTextToSize(s,width);for(const line of ls){ensure(6);doc.text(line,left,y);y+=5.63;}y+=3.5;}
 function heading(s,b=false){ensure(19);font(b);doc.text(s,left,y);y+=9;}
 function centered(s,b=false){font(b);for(const line of doc.splitTextToSize(s,width)){ensure(6);doc.text(line,center,y,{align:'center'});y+=6;}y+=3;}
-font(true,20);const title='CONTRATO DE APRESENTAÇÃO MUSICAL';doc.text(title,center,42,{align:'center'});const tw=doc.getTextWidth(title);doc.setLineWidth(.4);doc.line(center-tw/2,43.5,center+tw/2,43.5);y=61;
+font(true,20);const title='CONTRATO DE APRESENTAÇÃO MUSICAL';if(doc.getTextWidth(title)>width)doc.setFontSize(20*width/doc.getTextWidth(title));doc.text(title,center,42,{align:'center'});const tw=doc.getTextWidth(title);doc.setLineWidth(.4);doc.line(center-tw/2,43.5,center+tw/2,43.5);y=61;
 heading('IDENTIFICAÇÃO DAS PARTES CONTRATANTES',true);y+=8;
 paragraph(d.clientType==='PJ'?'CONTRATANTES: '+d.client+', inscrita no CNPJ sob o nº '+d.tax+', com sede em '+d.address+', neste ato representada por '+d.representative+', RG nº '+d.clientRg+' e CPF nº '+d.clientRepCpf+'.':'CONTRATANTES: '+d.client+', brasileiro(a), maior, capaz portador da cédula de identidade RG nº '+d.clientRg+' e inscrito no CPF sob o nº '+d.tax+', residente em '+d.address+'.');
 paragraph('CONTRATADO: '+d.contractLegal+', com sede em '+d.contractAddress+', inscrita no C.N.P.J sob o nº '+d.contractTax+', neste ato representada por '+d.contractRep+', brasileiro(a), maior, capaz, portador da cédula de identidade RG nº '+d.contractRepRg+' e inscrito no CPF sob o nº '+d.contractRepCpf+'.');
@@ -33,7 +33,7 @@ heading('DO FORO');paragraph('Cláusula 15ª. Para dirimir quaisquer controvérs
 if(d.notes){heading('CONDIÇÕES ADICIONAIS');paragraph(d.notes);}
 paragraph('Por estarem assim justos e contratados, firmam o presente instrumento, em duas vias de igual teor, juntamente com 2 (duas) testemunhas.');
 ensure(72);y+=12;centered((d.contractSignCity+', '+new Date(d.contractSignDate+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})).toUpperCase());
-function signature(name,cpf,rg,label){ensure(48);y+=16;doc.setDrawColor(0);doc.setLineWidth(.2);doc.line(left,y,right,y);y+=8;centered(name);centered('CPF '+cpf);centered('RG '+rg);centered(label);y+=6;}
+function signature(name,cpf,rg,label){ensure(72);y+=16;doc.setDrawColor(0);doc.setLineWidth(.2);doc.line(left,y,right,y);y+=8;centered(name);centered('CPF '+cpf);centered('RG '+rg);centered(label);y+=6;}
 signature(d.contractRep,d.contractRepCpf,d.contractRepRg,'CONTRATADO');
 signature(d.clientType==='PJ'?d.representative+' - '+d.client:d.client,d.clientType==='PJ'?d.clientRepCpf:d.tax,d.clientRg,'CONTRATANTE');
 ensure(44);y+=12;doc.line(left,y,center-5,y);doc.line(center+5,y,right,y);font();doc.text('Testemunha 1',left,y+7);doc.text('Testemunha 2',center+5,y+7);doc.text('Nome: __________________',left,y+14);doc.text('Nome: __________________',center+5,y+14);doc.text('CPF: ___________________',left,y+21);doc.text('CPF: ___________________',center+5,y+21);
