@@ -2,16 +2,63 @@ import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.58.0';
 const sb=createClient('https://zcfudytghjsosnpkmgzv.supabase.co','sb_publishable_2ALYNwAtD2DtRHN66Q055w__tpP-oid');
 const $=id=>document.getElementById(id),msg=s=>$('message').textContent=s;
 let profile=null,epoch=0;
-function clear(){profile=null;$('session').hidden=true;$('manager').hidden=true;$('team').hidden=true;$('schedule').hidden=true;$('teamList').replaceChildren();$('shows').replaceChildren();$('who').textContent='';$('login').hidden=false;$('title').textContent='Área restrita';$('subtitle').textContent='Acesso exclusivo dos gestores Lippi e Léo.';}
+function clear(){resetPush();profile=null;$('session').hidden=true;$('manager').hidden=true;$('team').hidden=true;$('schedule').hidden=true;$('teamList').replaceChildren();$('shows').replaceChildren();$('who').textContent='';$('login').hidden=false;$('title').textContent='Área restrita';$('subtitle').textContent='Acesso exclusivo dos gestores Lippi e Léo.';}
 function make(tag,s){const x=document.createElement(tag);if(s!==undefined)x.textContent=s;return x}
 async function current(){const {data:{user},error}=await sb.auth.getUser();if(error||!user)return null;const r=await sb.from('integrantes').select('id,nome,administrador,ativo').eq('id',user.id).maybeSingle();if(r.error)throw r.error;return r.data?.ativo?r.data:null;}
-async function verify(){const run=++epoch;clear();try{const p=await current();if(run!==epoch)return;if(!p){const {data}=await sb.auth.getSession();if(data.session){msg('Conta sem acesso ativo. Solicite autorização à produção.');await sb.auth.signOut();}return;}if(!p.administrador){location.replace('./musicos.html');return;}profile=p;$('login').hidden=true;$('session').hidden=false;$('who').textContent=p.nome||'Integrante';$('role').textContent='Gestor autorizado';$('title').textContent='Painel do gestor';$('subtitle').textContent='Gerencie a operação da dupla em um só lugar.';$('manager').hidden=false;$('schedule').hidden=false;msg('');await schedule(run);}catch(e){if(run===epoch){clear();msg('Não foi possível validar seu acesso. '+e.message);}}}
+async function verify(){const run=++epoch;clear();try{const p=await current();if(run!==epoch)return;if(!p){const {data}=await sb.auth.getSession();if(data.session){msg('Conta sem acesso ativo. Solicite autorização à produção.');await sb.auth.signOut();}return;}if(!p.administrador){location.replace('./musicos.html');return;}profile=p;$('login').hidden=true;$('session').hidden=false;$('who').textContent=p.nome||'Integrante';$('role').textContent='Gestor autorizado';$('title').textContent='Painel do gestor';$('subtitle').textContent='Gerencie a operação da dupla em um só lugar.';$('manager').hidden=false;$('schedule').hidden=false;msg('');initPush(run).catch(e=>pushMessage(e.message));await schedule(run);}catch(e){if(run===epoch){clear();msg('Não foi possível validar seu acesso. '+e.message);}}}
 async function schedule(run=epoch){if(!profile)return;const root=$('shows');root.textContent='Carregando…';const now=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const val=t=>parts.find(p=>p.type===t).value;const date=val('year')+'-'+val('month')+'-'+val('day');const {data,error}=await sb.from('agenda_publica').select('date,city,venue,time').gte('date',date).order('date').order('time').limit(150);if(run!==epoch||!profile)return;if(error){root.textContent='Não foi possível consultar os shows.';return;}root.replaceChildren();if(!data.length){root.textContent='Nenhum show futuro encontrado.';return;}for(const x of data){const row=make('div');row.className='gate-item';const info=make('div');info.append(make('strong',x.date.split('-').reverse().join('/')+' — '+x.city),make('p',(x.venue||'Local a definir')+' • '+(x.time||'Horário a definir')));row.append(info);root.append(row)}}
 $('sendForm').onsubmit=async e=>{e.preventDefault();$('send').disabled=true;try{const {error}=await sb.auth.signInWithOtp({email:$('email').value.trim(),options:{shouldCreateUser:false}});if(error)throw error;$('codeForm').hidden=false;msg('Digite o código enviado ao e-mail cadastrado.')}catch(e){msg(e.message)}finally{$('send').disabled=false}};
 $('codeForm').onsubmit=async e=>{e.preventDefault();try{const {error}=await sb.auth.verifyOtp({email:$('email').value.trim(),token:$('otp').value.trim(),type:'email'});if(error)throw error;$('otp').value='';await verify()}catch(e){msg(e.message)}};
-$('logout').onclick=async()=>{++epoch;clear();const {error}=await sb.auth.signOut();msg(error?error.message:'Sessão encerrada.');};
+$('logout').onclick=async()=>{try{await disablePush(true)}catch{}++epoch;clear();const {error}=await sb.auth.signOut();msg(error?error.message:'Sessão encerrada.');};
 $('refresh').onclick=()=>schedule();
 async function team(){const run=epoch;const p=await current();if(!p?.administrador||run!==epoch||!profile?.administrador)return;$('team').hidden=false;const root=$('teamList');root.textContent='Carregando…';const {data,error}=await sb.from('integrantes').select('id,nome,administrador,ativo').order('nome');if(run!==epoch||!profile?.administrador)return;if(error){root.textContent=error.message;return;}root.replaceChildren();for(const m of data){const row=make('div');row.className='gate-item';const left=make('div');left.append(make('strong',m.nome||'Integrante'),make('p',(m.administrador?'Gestor':'Músico')+' • '+(m.ativo?'Ativo':'Inativo')));row.append(left);if(!m.administrador){const b=make('button',m.ativo?'Desativar acesso':'Ativar acesso');b.type='button';b.onclick=async()=>{if(!confirm((m.ativo?'Desativar':'Ativar')+' acesso de '+m.nome+'?'))return;b.disabled=true;try{const admin=await current();if(!admin?.administrador)throw Error('Acesso administrativo necessário.');const r=await sb.from('integrantes').update({ativo:!m.ativo}).eq('id',m.id).eq('administrador',false).select('id').single();if(r.error)throw r.error;await team();msg('Acesso atualizado.');}catch(e){msg(e.message);b.disabled=false}};row.append(b);}root.append(row)}}
 $('teamBtn').onclick=()=>team().catch(e=>msg(e.message));
+
+let pushReg=null,pushKey=null,pushSub=null,pushRun=0;
+const pushMessage=s=>$('pushStatus').textContent=s;
+function resetPush(){++pushRun;pushReg=null;pushKey=null;pushSub=null;$('pushEnable').disabled=true;$('pushEnable').hidden=false;$('pushTest').hidden=true;$('pushDisable').hidden=true;pushMessage('Consultando disponibilidade…');}
+async function pushCall(action,extra={}){
+ if(!profile?.administrador)throw Error('Acesso administrativo necessário.');
+ const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Entre novamente no painel.');
+ const r=await fetch('https://zcfudytghjsosnpkmgzv.supabase.co/functions/v1/homespace-push',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_2ALYNwAtD2DtRHN66Q055w__tpP-oid',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action,...extra}),cache:'no-store'});
+ const x=await r.json();if(!r.ok)throw Error(x.error||'Não foi possível concluir.');return x;
+}
+const supported=()=>window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+function pushUI(active){$('pushEnable').hidden=active;$('pushEnable').disabled=!pushKey;$('pushTest').hidden=!active;$('pushDisable').hidden=!active;}
+async function initPush(run=epoch){
+ const n=++pushRun;
+ if(!supported()){pushMessage('Este navegador não oferece notificações push. No Android, abra o painel pelo Chrome.');return;}
+ if(Notification.permission==='denied'){pushMessage('Notificações bloqueadas. Permita nas configurações do navegador para este site.');return;}
+ const reg=await navigator.serviceWorker.register('./homespace-push-sw.js',{scope:'./',updateViaCache:'none'});
+ const k=await pushCall('key');const ready=await navigator.serviceWorker.ready;
+ if(run!==epoch||n!==pushRun||!profile?.administrador)return;
+ pushReg=ready;pushKey=k.publicKey;pushSub=await ready.pushManager.getSubscription();
+ if(run!==epoch||n!==pushRun||!profile?.administrador)return;
+ let active=false;if(pushSub){const state=await pushCall('status',{endpoint:pushSub.endpoint});active=state.enabled&&Notification.permission==='granted';}
+ if(run!==epoch||n!==pushRun||!profile?.administrador)return;
+ pushUI(active);pushMessage(active?'Notificações ativadas neste aparelho.':'Toque em Ativar notificações e permita os avisos do navegador.');
+}
+function decodeKey(s){const p=s.replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(p+'='.repeat((4-p.length%4)%4)),x=>x.charCodeAt(0));}
+$('pushEnable').onclick=async()=>{
+ const btn=$('pushEnable');btn.disabled=true;
+ try{
+ if(!profile?.administrador||!pushReg||!pushKey)throw Error('Atualize o painel antes de ativar.');
+ const granted=await Notification.requestPermission();
+ if(granted!=='granted')throw Error('Permissão não concedida. Confira as configurações do navegador.');
+ const current=await pushReg.pushManager.getSubscription();
+ if(current&&current.options.applicationServerKey&&Array.from(new Uint8Array(current.options.applicationServerKey)).join(',')!==Array.from(decodeKey(pushKey)).join(','))await current.unsubscribe();
+ pushSub=await pushReg.pushManager.getSubscription()||await pushReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(pushKey)});
+ const r=await pushCall('register',{subscription:pushSub.toJSON()});
+ pushUI(true);pushMessage(r.sent>0?'Ativado! Confira o alerta de teste no celular.':'Aparelho registrado, mas o envio de teste não foi confirmado. Use Enviar alerta de teste.');
+ }catch(e){pushMessage(e.message);btn.disabled=false;}
+};
+$('pushTest').onclick=async()=>{const b=$('pushTest');b.disabled=true;try{if(!pushSub)throw Error('Ative as notificações primeiro.');const r=await pushCall('test',{endpoint:pushSub.endpoint});pushMessage(r.sent>0?'Teste enviado ao serviço de notificações. Confira a tela do celular.':'Não foi possível entregar o teste. Desative e ative novamente.');}catch(e){pushMessage(e.message)}finally{b.disabled=false}};
+async function disablePush(silent=false){
+ const sub=pushSub||(pushReg?await pushReg.pushManager.getSubscription():null);
+ if(sub){let remoteError=null;try{await pushCall('remove',{endpoint:sub.endpoint});}catch(e){remoteError=e;}const local=await sub.unsubscribe();if(remoteError&&!local)throw remoteError;}
+ pushSub=null;pushUI(false);if(!silent)pushMessage('Notificações desativadas neste aparelho.');
+}
+$('pushDisable').onclick=async()=>{try{await disablePush()}catch(e){pushMessage(e.message)}};
+
 sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++epoch;clear();}else if(event==='SIGNED_IN')setTimeout(verify,0);});
 verify();
