@@ -20,6 +20,17 @@ function proposal(d:any){
  if(!out.lines.length||out.lines.length>100||out.lines.some((l:any)=>!l.name||!Number.isFinite(l.price+l.travel)||l.price+l.travel<=0))throw Error("Formatos inválidos.");
  return out;
 }
+async function checkSchedule(d:any){
+ const date=String(d.date||""),time=String(d.time||"");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!Number.isFinite(Date.parse(date+"T"+time+":00-03:00"))||Date.parse(date+"T"+time+":00-03:00")<=Date.now())return "Data ou horário inválido.";
+ if(!/^(3\s*(h|hora|horas)?|180\s*(min|minutos))$/i.test(String(d.duration||"").trim()))return "A agenda atual aceita shows de três horas. Confira a duração com a produção.";
+ if(String(d.client||"").trim().length<2||String(d.client||"").trim().length>150||String(d.city||"").trim().length<2||String(d.city||"").trim().length>150||String(d.venue||"").trim().length<2||String(d.venue||"").trim().length>200)return "Confira os dados do evento com a produção.";
+ const r=await fetch("https://raw.githubusercontent.com/lippieleo/site-lippi-e-leo/main/agenda/bloqueios.json?v="+Date.now(),{signal:AbortSignal.timeout(7000),cache:"no-store"});
+ if(!r.ok)throw Error("Bloqueios indisponíveis");
+ const blocks=await r.json();if(!Array.isArray(blocks))throw Error("Bloqueios inválidos");
+ if(blocks.some(x=>x.status!=="liberado"&&date>=String(x.start||"")&&date<=String(x.end||"")))return "Esta data está bloqueada. Entre em contato com a produção.";
+ return "";
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{headers:cors});
  if(req.method!=="POST")return reply({error:"Método inválido."},405);
@@ -45,12 +56,13 @@ Deno.serve(async req=>{
   const save=async(next:any,status:string)=>{
    let u=db.from("central_documentos").update({dados:next,status,atualizado_em:now}).eq("id",id).eq("tipo","orcamento").eq("status",r.status).eq("atualizado_em",r.atualizado_em).is("arquivado_em",null);
    if(!admin)u=u.eq("dados->quoteApproval->>hash",m.hash);
-   const v=await u.select("id").maybeSingle();return !v.error&&!!v.data;
+   const v=await u.select("id,dados").maybeSingle();if(v.error){if(v.error.code==="23P01"||v.error.message?.includes("Conflito com show existente"))throw Error("AGENDA_CONFLICT");throw Error("SAVE_FAILED");}return v.data||null;
   };
   if(b.action==="issue"){
    if(!["rascunho","enviado"].includes(r.status))return reply({error:"Orçamento já encerrado."},409);
    const expires=expiration(d);if(expires<=now)return reply({error:"Proposta vencida. Atualize a emissão antes de enviar."},409);
    proposal(d);
+   const issueProblem=await checkSchedule(d);if(issueProblem)return reply({error:issueProblem},409);
    const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("");
    const next={...d,quoteApproval:{hash:await hash(token),issuedAt:now,expires}};
    if(!await save(next,"enviado"))return reply({error:"O documento mudou. Atualize o histórico."},409);
@@ -63,7 +75,7 @@ Deno.serve(async req=>{
    return reply({status:"rascunho"});
   }
   if(!m?.hash)return reply({error:"Link inválido."},404);
-  if(m.respondedAt&&["aprovado","recusado"].includes(r.status))return reply({status:r.status,respondedAt:m.respondedAt});
+  if(m.respondedAt&&["aprovado","recusado"].includes(r.status))return reply({status:r.status,respondedAt:m.respondedAt,booked:!!m.bookingId});
   if(r.status!=="enviado"||m.expires<=now)return reply({error:"Link expirado ou cancelado."},410);
   const p=proposal(d);
   if(b.action==="view")return reply({status:r.status,proposal:p,expires:m.expires});
@@ -72,8 +84,14 @@ Deno.serve(async req=>{
   if(b.confirm!==true)return reply({error:"Confirme sua decisão."},400);
   const reason=typeof b.reason==="string"?b.reason.trim().slice(0,500):"";
   const target=b.action==="approve"?"aprovado":"recusado";
-  const next={...d,quoteApproval:{...m,respondedAt:now,chosen,reason:target==="recusado"?reason:"",method:"posse do link individual e confirmação"}};
-  if(!await save(next,target))return reply({error:"Orçamento alterado ou resposta já registrada. Reabra o link."},409);
-  return reply({status:target,respondedAt:now});
- }catch(e){return reply({error:"Não foi possível processar a solicitação. Confira os dados e tente novamente."},400);}
+  let phone="";
+  if(target==="aprovado"){
+   phone=String(b.phone||"").trim();
+   if(!/^[+]?[0-9 ()-]{10,25}$/.test(phone)||phone.replace(/\D/g,"").length<10||phone.replace(/\D/g,"").length>15)return reply({error:"Informe um WhatsApp válido para o agendamento."},400);
+   const problem=await checkSchedule(d);if(problem)return reply({error:problem},409);
+  }
+  const next={...d,quoteApproval:{...m,respondedAt:now,chosen,reason:target==="recusado"?reason:"",method:"posse do link individual e confirmação",...(target==="aprovado"?{agendaRequested:true,phone}: {})}};
+  const saved=await save(next,target);if(!saved)return reply({error:"Orçamento alterado ou resposta já registrada. Reabra o link."},409);
+  return reply({status:target,respondedAt:now,booked:!!saved.dados?.quoteApproval?.bookingId});
+ }catch(e){if(e instanceof Error&&e.message==="AGENDA_CONFLICT")return reply({error:"Horário já ocupado. Fale com a produção para escolher outra data."},409);return reply({error:"Não foi possível processar a solicitação. Confira os dados e tente novamente."},400);}
 });
