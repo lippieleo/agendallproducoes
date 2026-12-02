@@ -109,7 +109,7 @@ function quoteShare(r,token){
  const box=document.createElement('section');box.className='doc-record';const title=document.createElement('h3');title.textContent='Link individual gerado';
  const p=document.createElement('p');p.textContent='Envie somente ao cliente. O link anterior, se houver, foi invalidado. O aceite reserva o horário disponível e publica o show na agenda.';
  const input=document.createElement('input');input.readOnly=true;input.value=u.href;input.setAttribute('aria-label','Link do orçamento');
- const bar=document.createElement('div');bar.className='doc-tabs';const wa=document.createElement('a');wa.href='https://wa.me/?text='+encodeURIComponent(text);wa.target='_blank';wa.rel='noopener noreferrer';wa.textContent='Enviar pelo WhatsApp';
+ const bar=document.createElement('div');bar.className='doc-tabs';const wa=document.createElement('button');wa.type='button';wa.textContent='Enviar pelo WhatsApp Business';wa.onclick=()=>{if(/Android/i.test(navigator.userAgent)){location.href='intent://send?text='+encodeURIComponent(text)+'#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end';msg('Se o Business não abrir, use Copiar link e abra o aplicativo comercial manualmente.');}else{input.select();msg('Para garantir o envio pelo Business, copie o link e cole na conversa comercial.');}};
  bar.append(action('Copiar link',async()=>{try{await navigator.clipboard.writeText(u.href);msg('Link copiado.');}catch{input.select();msg('Copie o link selecionado.');}}),wa);
  box.append(title,p,input,bar);$('records').prepend(box);box.scrollIntoView({behavior:'smooth',block:'start'});
 }
