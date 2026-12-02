@@ -31,10 +31,9 @@ paragraph('Cláusula 13ª. Caso ocorra algum impedimento à realização do show
 heading('DA MULTA');paragraph('Cláusula 14ª. A parte que der causa à rescisão do presente instrumento pagará multa de 30% no valor do contrato.');
 heading('DO FORO');paragraph('Cláusula 15ª. Para dirimir quaisquer controvérsias oriundas do CONTRATO, as partes elegem o foro da comarca de '+d.contractForum+';');
 if(d.notes){heading('CONDIÇÕES ADICIONAIS');paragraph(d.notes);}
-paragraph('Por estarem assim justos e contratados, firmam o presente instrumento, em duas vias de igual teor, juntamente com 2 (duas) testemunhas.');
+paragraph('Por estarem assim justos e contratados, firmam o presente instrumento, em duas vias de igual teor.');
 ensure(72);y+=12;centered((d.contractSignCity+', '+new Date(d.contractSignDate+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})).toUpperCase());
 function signature(name,cpf,rg,label){ensure(72);y+=16;doc.setDrawColor(0);doc.setLineWidth(.2);doc.line(left,y,right,y);y+=8;centered(name);centered('CPF '+cpf);centered('RG '+rg);centered(label);y+=6;}
 signature(d.contractRep,d.contractRepCpf,d.contractRepRg,'CONTRATADO');
 signature(d.clientType==='PJ'?d.representative+' - '+d.client:d.client,d.clientType==='PJ'?d.clientRepCpf:d.tax,d.clientRg,'CONTRATANTE');
-ensure(44);y+=12;doc.line(left,y,center-5,y);doc.line(center+5,y,right,y);font();doc.text('Testemunha 1',left,y+7);doc.text('Testemunha 2',center+5,y+7);doc.text('Nome: __________________',left,y+14);doc.text('Nome: __________________',center+5,y+14);doc.text('CPF: ___________________',left,y+21);doc.text('CPF: ___________________',center+5,y+21);
 }
