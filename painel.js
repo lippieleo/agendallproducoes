@@ -2,10 +2,10 @@ import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.58.0';
 const sb=createClient('https://zcfudytghjsosnpkmgzv.supabase.co','sb_publishable_2ALYNwAtD2DtRHN66Q055w__tpP-oid');
 const $=id=>document.getElementById(id),msg=s=>$('message').textContent=s;
 let profile=null,epoch=0;
-function clear(){resetPush();profile=null;$('session').hidden=true;$('manager').hidden=true;$('team').hidden=true;$('schedule').hidden=true;$('teamList').replaceChildren();$('shows').replaceChildren();$('who').textContent='';$('login').hidden=false;$('title').textContent='Área restrita';$('subtitle').textContent='Acesso exclusivo dos gestores Lippi e Léo.';}
+function clear(){resetPush();resetShowNotice();profile=null;$('session').hidden=true;$('manager').hidden=true;$('team').hidden=true;$('schedule').hidden=true;$('teamList').replaceChildren();$('shows').replaceChildren();$('who').textContent='';$('login').hidden=false;$('title').textContent='Área restrita';$('subtitle').textContent='Acesso exclusivo dos gestores Lippi e Léo.';}
 function make(tag,s){const x=document.createElement(tag);if(s!==undefined)x.textContent=s;return x}
 async function current(){const {data:{user},error}=await sb.auth.getUser();if(error||!user)return null;const r=await sb.from('integrantes').select('id,nome,administrador,ativo').eq('id',user.id).maybeSingle();if(r.error)throw r.error;return r.data?.ativo?r.data:null;}
-async function verify(){const run=++epoch;clear();try{const p=await current();if(run!==epoch)return;if(!p){const {data}=await sb.auth.getSession();if(data.session){msg('Conta sem acesso ativo. Solicite autorização à produção.');await sb.auth.signOut();}return;}if(!p.administrador){location.replace('./musicos.html');return;}profile=p;$('login').hidden=true;$('session').hidden=false;$('who').textContent=p.nome||'Integrante';$('role').textContent='Gestor autorizado';$('title').textContent='Painel do gestor';$('subtitle').textContent='Gerencie a operação da dupla em um só lugar.';$('manager').hidden=false;$('schedule').hidden=false;msg('');initPush(run).catch(e=>pushMessage(e.message));await schedule(run);}catch(e){if(run===epoch){clear();msg('Não foi possível validar seu acesso. '+e.message);}}}
+async function verify(){const run=++epoch;clear();try{const p=await current();if(run!==epoch)return;if(!p){const {data}=await sb.auth.getSession();if(data.session){msg('Conta sem acesso ativo. Solicite autorização à produção.');await sb.auth.signOut();}return;}if(!p.administrador){location.replace('./musicos.html');return;}profile=p;$('login').hidden=true;$('session').hidden=false;$('who').textContent=p.nome||'Integrante';$('role').textContent='Gestor autorizado';$('title').textContent='Painel do gestor';$('subtitle').textContent='Gerencie a operação da dupla em um só lugar.';$('manager').hidden=false;$('schedule').hidden=false;msg('');refreshShowNotice(run);initPush(run).catch(e=>pushMessage(e.message));await schedule(run);}catch(e){if(run===epoch){clear();msg('Não foi possível validar seu acesso. '+e.message);}}}
 async function schedule(run=epoch){if(!profile)return;const root=$('shows');root.textContent='Carregando…';const now=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const val=t=>parts.find(p=>p.type===t).value;const date=val('year')+'-'+val('month')+'-'+val('day');const {data,error}=await sb.from('agenda_publica').select('date,city,venue,time').gte('date',date).order('date').order('time').limit(150);if(run!==epoch||!profile)return;if(error){root.textContent='Não foi possível consultar os shows.';return;}root.replaceChildren();if(!data.length){root.textContent='Nenhum show futuro encontrado.';return;}for(const x of data){const row=make('div');row.className='gate-item';const info=make('div');info.append(make('strong',x.date.split('-').reverse().join('/')+' — '+x.city),make('p',(x.venue||'Local a definir')+' • '+(x.time||'Horário a definir')));row.append(info);root.append(row)}}
 $('sendForm').onsubmit=async e=>{e.preventDefault();$('send').disabled=true;try{const {error}=await sb.auth.signInWithOtp({email:$('email').value.trim(),options:{shouldCreateUser:false}});if(error)throw error;$('codeForm').hidden=false;msg('Digite o código enviado ao e-mail cadastrado.')}catch(e){msg(e.message)}finally{$('send').disabled=false}};
 $('codeForm').onsubmit=async e=>{e.preventDefault();try{const {error}=await sb.auth.verifyOtp({email:$('email').value.trim(),token:$('otp').value.trim(),type:'email'});if(error)throw error;$('otp').value='';await verify()}catch(e){msg(e.message)}};
@@ -59,6 +59,34 @@ async function disablePush(silent=false){
  pushSub=null;pushUI(false);if(!silent)pushMessage('Notificações desativadas neste aparelho.');
 }
 $('pushDisable').onclick=async()=>{try{await disablePush()}catch(e){pushMessage(e.message)}};
+
+
+let noticeBusy=null;
+function resetShowNotice(){noticeBusy=null;const a=$('showNoticeLink');a.hidden=true;a.textContent='';a.style.display='none';}
+async function refreshShowNotice(run=epoch){
+ if(!profile?.administrador||document.visibilityState==='hidden'||noticeBusy!==null)return;
+ const request={};noticeBusy=request;
+ try{
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session?.access_token)throw Error('Sessão indisponível');
+  const r=await fetch('https://zcfudytghjsosnpkmgzv.supabase.co/functions/v1/pre-reservas',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({action:'pending-count'}),cache:'no-store',signal:AbortSignal.timeout(10000)});
+  const data=await r.json();
+  if(!r.ok||!Number.isSafeInteger(data.count)||data.count<0)throw Error('Contagem indisponível');
+  if(run!==epoch||noticeBusy!==request||!profile?.administrador)return;
+  const a=$('showNoticeLink'),n=data.count;
+  a.textContent=n===1?'🔔 1 solicitação de show pendente — avaliar agora':'🔔 '+n+' solicitações de show pendentes — avaliar agora';
+  a.hidden=n===0;a.style.display=n===0?'none':'block';
+ }catch{
+  if(run===epoch&&noticeBusy===request&&profile?.administrador){
+   const a=$('showNoticeLink');
+   a.textContent='Não foi possível consultar os avisos. Acesse as aprovações.';
+   a.hidden=false;a.style.display='block';
+  }
+ }finally{if(noticeBusy===request)noticeBusy=null;}
+}
+setInterval(()=>refreshShowNotice(),20000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshShowNotice()});
+window.addEventListener('focus',()=>refreshShowNotice());
 
 sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++epoch;clear();}else if(event==='SIGNED_IN')setTimeout(verify,0);});
 verify();
