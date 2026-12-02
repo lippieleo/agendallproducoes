@@ -48,3 +48,11 @@ html body.ll-agenda-page{min-height:100svh;background-image:linear-gradient(180d
 .ll-media-card small{color:#b9b9b9;display:block;margin-top:8px;font-size:11px}
 .ll-media footer{color:#aaa;text-align:center;padding:18px;font-size:12px}
 @media(max-width:700px){.ll-agenda-page #calendar{gap:2px!important}.ll-agenda-page #calendar .day{height:49px!important;min-height:49px!important;padding:3px!important}.ll-agenda-page #calendar .day.has-show .show-city-button{font-size:9px!important;line-height:10px!important;height:24px!important;min-height:24px!important;max-height:24px!important}.ll-nav{gap:3px 13px}.ll-nav a{font-size:10px}.ll-agenda-page .toolbar button{font-size:10px!important;padding:7px 5px!important}.ll-private>main{padding:14px 10px!important}}
+
+/* Foto da vitrine aplicada somente à agenda oficial; não interfere nos controles. */
+html body.ll-agenda-page{position:relative;isolation:isolate;background-color:#080808!important;background-image:none!important}
+html body.ll-agenda-page::before{content:"";display:block!important;position:fixed;inset:0;z-index:0;pointer-events:none;opacity:1!important;filter:none!important;background:linear-gradient(180deg,rgba(8,8,8,.32) 0%,rgba(8,8,8,.48) 55%,#080808 100%),url("https://lippieleo.com.br/assets-novo-site/galeria-dupla.webp") center 25%/cover no-repeat!important}
+html body.ll-agenda-page::after{display:none!important}
+.ll-agenda-page>header,.ll-agenda-page>main,.ll-agenda-page>footer{position:relative;z-index:2}
+.ll-agenda-page #calendar .day:not(.empty){background:rgba(12,12,12,.78)!important}
+@media(max-width:700px){html body.ll-agenda-page::before{background:linear-gradient(180deg,rgba(8,8,8,.18) 0%,rgba(8,8,8,.42) 30%,#080808 78%),url("https://lippieleo.com.br/assets-novo-site/galeria-dupla.webp") center top/100% auto no-repeat!important;background-color:#080808!important}.ll-agenda-page #calendar .day:not(.empty){background:rgba(12,12,12,.83)!important}}
