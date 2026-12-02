@@ -107,7 +107,7 @@ function quoteShare(r,token){
  const u=new URL('./aceite-orcamento.html',location.href);u.hash=new URLSearchParams({id:r.id,token}).toString();
  const text='Olá! Segue o orçamento para sua avaliação. Confira as condições e escolha Aprovar ou Recusar: '+u.href;
  const box=document.createElement('section');box.className='doc-record';const title=document.createElement('h3');title.textContent='Link individual gerado';
- const p=document.createElement('p');p.textContent='Envie somente ao cliente. O link anterior, se houver, foi invalidado. O aceite não reserva a data.';
+ const p=document.createElement('p');p.textContent='Envie somente ao cliente. O link anterior, se houver, foi invalidado. O aceite reserva o horário disponível e publica o show na agenda.';
  const input=document.createElement('input');input.readOnly=true;input.value=u.href;input.setAttribute('aria-label','Link do orçamento');
  const bar=document.createElement('div');bar.className='doc-tabs';const wa=document.createElement('a');wa.href='https://wa.me/?text='+encodeURIComponent(text);wa.target='_blank';wa.rel='noopener noreferrer';wa.textContent='Enviar pelo WhatsApp';
  bar.append(action('Copiar link',async()=>{try{await navigator.clipboard.writeText(u.href);msg('Link copiado.');}catch{input.select();msg('Copie o link selecionado.');}}),wa);
@@ -117,11 +117,11 @@ function quoteControls(r,bar,root,select){
  if(r.tipo!=='orcamento')return;
  const m=r.dados.quoteApproval;
  if(m?.hash){select.disabled=true;const p=document.createElement('p');
- if(m.respondedAt){const chosen=r.dados.lines?.[m.chosen];p.textContent='Resposta do cliente: '+(r.status==='aprovado'?'Aprovado':'Recusado')+' · '+new Date(m.respondedAt).toLocaleString('pt-BR')+(chosen?' · '+chosen.name+' — '+money(chosen.price+Number(chosen.travel||0)):'')+(m.reason?' · Motivo: '+m.reason:'');}
+ if(m.respondedAt){const chosen=r.dados.lines?.[m.chosen];p.textContent='Resposta do cliente: '+(r.status==='aprovado'?'Aprovado':'Recusado')+' · '+new Date(m.respondedAt).toLocaleString('pt-BR')+(chosen?' · '+chosen.name+' — '+money(chosen.price+Number(chosen.travel||0)):'')+(m.reason?' · Motivo: '+m.reason:'')+(m.bookingId?' · Agendamento criado':'');}
  else{p.textContent=new Date(m.expires)<=new Date()?'Link vencido. Revogue para editar a proposta.':'Aguardando resposta do cliente · Válido até '+new Date(m.expires).toLocaleString('pt-BR');}
  root.append(p);}
  if(['rascunho','enviado'].includes(r.status)&&!m?.respondedAt){
- bar.append(action(m?.hash?'Gerar novo link de aceite':'Gerar link de aceite',async()=>{if(!confirm(m?.hash?'Gerar novo link e cancelar o anterior?':'Enviar este orçamento para aprovação? Os valores serão fixados até a resposta ou revogação.'))return;const q=await quoteApi('issue',r.id);await history();quoteShare(r,q.token);msg('Link gerado. Envie ao cliente.');}));
+ bar.append(action(m?.hash?'Gerar novo link de aceite':'Gerar link de aceite',async()=>{if(!confirm(m?.hash?'Gerar novo link e cancelar o anterior?':'Enviar este orçamento para aprovação? Os valores serão fixados até a resposta ou revogação. A aprovação agenda e publica o show automaticamente.'))return;const q=await quoteApi('issue',r.id);await history();quoteShare(r,q.token);msg('Link gerado. Envie ao cliente.');}));
  if(m?.hash)bar.append(action('Revogar link de aceite',async()=>{if(!confirm('Cancelar o link e retornar o orçamento para rascunho?'))return;await quoteApi('revoke',r.id);await history();msg('Link revogado. O orçamento pode ser editado.');}));
  }
 }
