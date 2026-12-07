@@ -2,7 +2,7 @@ import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.58.0';
 const sb=createClient('https://zcfudytghjsosnpkmgzv.supabase.co','sb_publishable_2ALYNwAtD2DtRHN66Q055w__tpP-oid');
 const $=id=>document.getElementById(id),msg=s=>$('message').textContent=s;
 let profile=null,epoch=0;
-import {initManagerTeam} from './equipe-financeiro.js?v=1';
+import {initManagerTeam} from './equipe-financeiro.js?v=2-pdf';
 const teamExtra=initManagerTeam(sb,()=>team());
 function clear(){teamExtra.clear();resetPush();resetShowNotice();profile=null;$('session').hidden=true;$('manager').hidden=true;$('team').hidden=true;$('schedule').hidden=true;$('teamList').replaceChildren();$('shows').replaceChildren();$('who').textContent='';$('login').hidden=false;$('title').textContent='Área restrita';$('subtitle').textContent='Acesso exclusivo dos gestores Lippi e Léo.';}
 function make(tag,s){const x=document.createElement(tag);if(s!==undefined)x.textContent=s;return x}
