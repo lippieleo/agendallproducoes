@@ -344,7 +344,13 @@ async function carregarAgenda(){
   const bytes=Uint8Array.from(atob(String(file.content||'').replace(/\s/g,'')),c=>c.charCodeAt(0));
   const arr=JSON.parse(new TextDecoder().decode(bytes));
   if(!Array.isArray(arr))throw Error('Formato inválido da agenda');
-  agendaShows=arr.filter(x=>x&&x.date&&x.city&&x.venue).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||'').localeCompare(String(b.time||'')));
+  const aprovados=await requisicao('/rest/v1/solicitacoes_shows?select=id,data_show,horario_inicio,cidade,local_evento&status=eq.aprovado&cache_combinado=not.is.null&order=data_show.asc',{auth:true});
+  const novos=aprovados.map(x=>({booking_id:x.id,date:x.data_show,city:x.cidade,venue:x.local_evento,time:String(x.horario_inicio||'').slice(0,5)}));
+  const normalHora=v=>{const m=String(v||'').match(/(?:^|\D)([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)?/);return m?m[1].padStart(2,'0')+':'+(m[2]||'00'):agNorm(v);};
+  const identidade=x=>[x.date,agNorm(x.city).replace(/\s*[,]\s*/g,','),agNorm(x.venue),normalHora(x.time)].join('|');
+  const ids=new Set(novos.map(x=>x.booking_id)),eventos=new Set(novos.map(identidade));
+  const antigos=arr.filter(x=>x&&x.date&&x.city&&x.venue&&!ids.has(x.booking_id)&&!eventos.has(identidade(x)));
+  agendaShows=[...antigos,...novos].sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||'').localeCompare(String(b.time||'')));
   agendaError=null;
  }catch(err){agendaError=err.message||String(err)}
 }
