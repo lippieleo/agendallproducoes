@@ -2,7 +2,7 @@ import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.58.0';
 const sb=createClient('https://zcfudytghjsosnpkmgzv.supabase.co','sb_publishable_2ALYNwAtD2DtRHN66Q055w__tpP-oid');
 const $=id=>document.getElementById(id),msg=s=>$('message').textContent=s;
 let profile=null,epoch=0,request=0;
-import {initMusicianTeam} from './equipe-financeiro.js?v=2-pdf';
+import {initMusicianTeam} from './equipe-financeiro.js?v=3-assinado';
 const myPay=initMusicianTeam(sb);
 const nowParts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).formatToParts(new Date());
 let year=Number(nowParts.find(p=>p.type==='year').value),month=Number(nowParts.find(p=>p.type==='month').value)-1;
