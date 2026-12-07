@@ -3,9 +3,11 @@
 <div id="app" class="hide">
   <section class="grid" aria-label="Resumo financeiro do mês">
     <div class="card"><small>Cachês dos shows do mês</small><h2 id="totalCache">R$ 0,00</h2></div>
+    <div class="card"><small>Saldo anterior (registrado)</small><h2 id="saldoAnterior">R$ 0,00</h2></div>
     <div class="card"><small>Entradas registradas no mês</small><h2 id="totalRec">R$ 0,00</h2></div>
     <div class="card"><small>Saídas registradas no mês</small><h2 id="totalDesp">R$ 0,00</h2></div>
-    <div class="card"><small>Saldo de caixa no mês</small><h2 id="saldo">R$ 0,00</h2></div>
+    <div class="card"><small>Movimentação líquida do mês</small><h2 id="saldo">R$ 0,00</h2></div>
+    <div class="card"><small>Saldo acumulado até o mês</small><h2 id="saldoAcumulado">R$ 0,00</h2><small>Somente valores registrados, incluindo repasses.</small></div>
   </section>
 
   <section class="card" id="dashboard" aria-labelledby="dashboardTitulo">
@@ -337,13 +339,25 @@ function desenharAgenda(){
  }).join('')||'<tr><td colspan="5">'+(agendaError?'Erro ao consultar agenda: '+escapeHtml(agendaError):'Nenhum show na agenda deste mês.')+'</td></tr>';
  $('agendaBody').querySelectorAll('.selecionar').forEach(btn=>btn.onclick=()=>abrirShow(btn.dataset.key));
 }
+function resumoCaixaMensal(movimentos,mes){
+ const anteriores=movimentos.filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.data_lancamento||'')&&x.data_lancamento.slice(0,7)<mes);
+ const atuais=movimentos.filter(x=>x.data_lancamento?.startsWith(mes));
+ const saidas=lista=>soma(lista,'despesa')+soma(lista,'repasse');
+ const anterior=soma(anteriores,'recebimento')-saidas(anteriores);
+ const entradas=soma(atuais,'recebimento'),saidasMes=saidas(atuais);
+ const liquido=entradas-saidasMes;
+ return {anterior,entradas,saidasMes,liquido,acumulado:anterior+liquido};
+}
 function extratoGeral(){
  const mes=$('mes').value,ativos=lanc.filter(x=>x.data_lancamento?.startsWith(mes));
  const mesShows=shows.filter(x=>x.data_show?.startsWith(mes));
+ const resumo=resumoCaixaMensal(lanc,mes);
  $('totalCache').textContent=money(mesShows.reduce((t,x)=>t+Number(x.cache_contratado||0),0));
- $('totalRec').textContent=money(soma(ativos,'recebimento'));
- $('totalDesp').textContent=money(soma(ativos,'despesa'));
- $('saldo').textContent=money(soma(ativos,'recebimento')-soma(ativos,'despesa')-soma(ativos,'repasse'));
+ $('saldoAnterior').textContent=money(resumo.anterior);
+ $('totalRec').textContent=money(resumo.entradas);
+ $('totalDesp').textContent=money(resumo.saidasMes);
+ $('saldo').textContent=money(resumo.liquido);
+ $('saldoAcumulado').textContent=money(resumo.acumulado);
  $('extrato').innerHTML=ativos.map(x=>{
   const r=shows.find(s=>s.id===x.caixa_show_id);
   const sinal=x.tipo==='recebimento'?'+':'−';
