@@ -354,13 +354,25 @@ async function carregarAgenda(){
   agendaError=null;
  }catch(err){agendaError=err.message||String(err)}
 }
+function normalizarBuscaShow(v){
+ return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim();
+}
 function desenharAgenda(){
  const mes=$('mes').value;
- const lista=agendaShows.filter(s=>String(s.date).startsWith(mes));
+ const termo=normalizarBuscaShow($('finBuscaShow')?.value);
+ const palavras=termo.split(' ').filter(Boolean);
+ const lista=agendaShows.filter(s=>{
+  if(!palavras.length)return String(s.date).startsWith(mes);
+  const reg=financeiroDaAgenda(s);
+  const texto=normalizarBuscaShow([s.city,s.venue,s.date,fmtData(s.date),s.time,reg?.descricao,(reg?.musicos_presentes||[]).join(' ')].join(' '));
+  return palavras.every(p=>texto.includes(p));
+ });
+ const status=$('finBuscaStatus');
+ if(status)status.textContent=agendaError?'Não foi possível atualizar a agenda. Tente Atualizar dados.':palavras.length?lista.length+' '+(lista.length===1?'show encontrado':'shows encontrados')+' em todos os meses.':'Mostrando os shows do mês de referência.';
  $('agendaBody').innerHTML=lista.map(s=>{
   const key=agendaKey(s),reg=financeiroDaAgenda(s),fechado=Boolean(reg?.finalizado_em);
   return '<tr><td>'+escapeHtml(fmtData(s.date))+'</td><td>'+escapeHtml(s.city+' · '+s.venue)+'</td><td>'+escapeHtml(s.time||'A definir')+'</td><td>'+escapeHtml((reg?.musicos_presentes||[]).join(', ')||'—')+'</td><td><button type="button" class="secondary mini selecionar" data-key="'+escapeHtml(key)+'">'+(fechado?'✓ Finalizado':reg?'Continuar':'Abrir')+'</button></td></tr>';
- }).join('')||'<tr><td colspan="5">'+(agendaError?'Erro ao consultar agenda: '+escapeHtml(agendaError):'Nenhum show na agenda deste mês.')+'</td></tr>';
+ }).join('')||'<tr><td colspan="5">'+(agendaError?'Erro ao consultar agenda: '+escapeHtml(agendaError):palavras.length?'Nenhum show encontrado. Tente outra cidade, local ou data.':'Nenhum show na agenda deste mês.')+'</td></tr>';
  $('agendaBody').querySelectorAll('.selecionar').forEach(btn=>btn.onclick=()=>abrirShow(btn.dataset.key));
 }
 function resumoCaixaMensal(movimentos,mes){
@@ -940,11 +952,11 @@ $('reabrir').onclick=async()=>{
  }catch(err){$('showMsg').textContent='Não foi possível reabrir: '+(err.message||err)}
  finally{btn.disabled=false}
 };
-$('mes').onchange=()=>{selectedKey=null;showEscolhido=null;desenharAgenda();extratoGeral();desenharShow();preencherPeriodoMes();gerarRelatorio()};
+$('mes').onchange=()=>{if($('finBuscaShow'))$('finBuscaShow').value='';selectedKey=null;showEscolhido=null;desenharAgenda();extratoGeral();desenharShow();preencherPeriodoMes();gerarRelatorio()};
 $('recarregar').onclick=refresh;
 $('mes').value=diaLocal().slice(0,7);
 $('dataLan').value=diaLocal();
 $('entradaData').value=diaLocal();
 preencherPeriodoMes();
 start();
-</script><script src="./financeiro-organizado.js?v=20261118" defer></script><script src="./financeiro-correcao.js?v=20261118-1" defer></script></body></html>
+</script><script src="./financeiro-organizado.js?v=20261220-busca-global" defer></script><script src="./financeiro-correcao.js?v=20261118-1" defer></script></body></html>
