@@ -344,8 +344,8 @@ async function carregarAgenda(){
   const bytes=Uint8Array.from(atob(String(file.content||'').replace(/\s/g,'')),c=>c.charCodeAt(0));
   const arr=JSON.parse(new TextDecoder().decode(bytes));
   if(!Array.isArray(arr))throw Error('Formato inválido da agenda');
-  const aprovados=await requisicao('/rest/v1/solicitacoes_shows?select=id,data_show,horario_inicio,cidade,local_evento&status=eq.aprovado&cache_combinado=not.is.null&order=data_show.asc',{auth:true});
-  const novos=aprovados.map(x=>({booking_id:x.id,date:x.data_show,city:x.cidade,venue:x.local_evento,time:String(x.horario_inicio||'').slice(0,5)}));
+  const aprovados=await requisicao('/rest/v1/solicitacoes_shows?select=id,data_show,horario_inicio,cidade,local_evento,cache_combinado&status=eq.aprovado&cache_combinado=not.is.null&order=data_show.asc',{auth:true});
+  const novos=aprovados.map(x=>({booking_id:x.id,date:x.data_show,city:x.cidade,venue:x.local_evento,time:String(x.horario_inicio||'').slice(0,5),cache_combinado:x.cache_combinado}));
   const normalHora=v=>{const m=String(v||'').match(/(?:^|\D)([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)?/);return m?m[1].padStart(2,'0')+':'+(m[2]||'00'):agNorm(v);};
   const identidade=x=>[x.date,agNorm(x.city).replace(/\s*[,]\s*/g,','),agNorm(x.venue),normalHora(x.time)].join('|');
   const ids=new Set(novos.map(x=>x.booking_id)),eventos=new Set(novos.map(identidade));
@@ -371,7 +371,7 @@ function desenharAgenda(){
  if(status)status.textContent=agendaError?'Não foi possível atualizar a agenda. Tente Atualizar dados.':palavras.length?lista.length+' '+(lista.length===1?'show encontrado':'shows encontrados')+' em todos os meses.':'Mostrando os shows do mês de referência.';
  $('agendaBody').innerHTML=lista.map(s=>{
   const key=agendaKey(s),reg=financeiroDaAgenda(s),fechado=Boolean(reg?.finalizado_em);
-  return '<tr><td>'+escapeHtml(fmtData(s.date))+'</td><td>'+escapeHtml(s.city+' · '+s.venue)+'</td><td>'+escapeHtml(s.time||'A definir')+'</td><td>'+escapeHtml((reg?.musicos_presentes||[]).join(', ')||'—')+'</td><td><button type="button" class="secondary mini selecionar" data-key="'+escapeHtml(key)+'">'+(fechado?'✓ Finalizado':reg?'Continuar':'Abrir')+'</button></td></tr>';
+  return '<tr><td>'+escapeHtml(fmtData(s.date))+'</td><td>'+escapeHtml(s.city+' · '+s.venue)+'<small style="display:block;font-weight:500;margin-top:4px">Cachê contratado: '+(reg?escapeHtml(money(reg.cache_contratado)):s.cache_combinado!=null?escapeHtml(money(s.cache_combinado)):'Não informado')+'</small></td><td>'+escapeHtml(s.time||'A definir')+'</td><td>'+escapeHtml((reg?.musicos_presentes||[]).join(', ')||'—')+'</td><td><button type="button" class="secondary mini selecionar" data-key="'+escapeHtml(key)+'">'+(fechado?'✓ Finalizado':reg?'Continuar':'Abrir')+'</button></td></tr>';
  }).join('')||'<tr><td colspan="5">'+(agendaError?'Erro ao consultar agenda: '+escapeHtml(agendaError):palavras.length?'Nenhum show encontrado. Tente outra cidade, local ou data.':'Nenhum show na agenda deste mês.')+'</td></tr>';
  $('agendaBody').querySelectorAll('.selecionar').forEach(btn=>btn.onclick=()=>abrirShow(btn.dataset.key));
 }
@@ -764,6 +764,7 @@ function desenharShow(){
  const s=showEscolhido;
  if(!s){$('detalhe').classList.add('hide');return}
  const reg=financeiroDaAgenda(s),fechado=Boolean(reg?.finalizado_em),k=calc(reg),mov=movDoShow(reg);
+ if(!reg&&s.cache_combinado!=null){k.combinado=Number(s.cache_combinado)||0;k.receber=k.combinado;}
  $('detalhe').classList.remove('hide');
  $('showTitulo').textContent=fmtData(s.date)+' · '+s.city;
  $('showSubtitulo').textContent='Local: '+s.venue+' | Horário: '+(s.time||'A definir');
@@ -777,7 +778,7 @@ function desenharShow(){
  $('showSaldo').textContent=money(k.saldo);
  const cota=participacao(k);
  $('divisao').textContent='Participação gerencial de 50% no resultado recebido (entradas menos despesas): Lippi '+money(cota)+'; Léo '+money(cota)+(k.repass?'. Repasses registrados anteriormente: '+money(k.repass):'')+'. Valores negativos indicam prejuízo; isso não comprova retirada paga.';
- $('cache').value=reg?String(reg.cache_contratado):'0';
+ $('cache').value=reg?String(reg.cache_contratado):String(s.cache_combinado??0);
  $('origemFaturamento').value=reg?.origem_faturamento||'nao_classificado';
  $('cacheFieldset').disabled=fechado;
  $('lanFieldset').disabled=fechado;
@@ -826,7 +827,7 @@ async function obterRegistro(){
  if(!showEscolhido)throw Error('Selecione primeiro um show da agenda.');
  let reg=financeiroDaAgenda(showEscolhido);
  if(reg){if(reg.finalizado_em)throw Error('O financeiro foi finalizado. Reabra antes de registrar valores.');return reg}
- const dados={agenda_ref:agendaKey(showEscolhido),descricao:showEscolhido.city+' · '+showEscolhido.venue,data_show:showEscolhido.date,cache_contratado:0};
+ const dados={agenda_ref:agendaKey(showEscolhido),descricao:showEscolhido.city+' · '+showEscolhido.venue,data_show:showEscolhido.date,cache_contratado:Number(showEscolhido.cache_combinado??0)||0,...(showEscolhido.booking_id?{solicitacao_id:showEscolhido.booking_id}:{})};
  // Só são criados registros financeiros, nunca uma apresentação na agenda.
  try{await requisicao('/rest/v1/caixa_shows',{method:'POST',auth:true,body:dados})}
  catch(err){
