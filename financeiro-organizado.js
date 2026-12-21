@@ -109,27 +109,28 @@
       wrapper.removeAttribute('style');
     }
 
-    // Busca local: filtra apenas linhas já carregadas; não consulta nem modifica registros.
+    // Busca todos os meses da agenda carregada, sem alterar o mês dos relatórios.
     const tabelaAgenda=document.getElementById('agendaBody');
     if(tabelaAgenda){
-      const busca=document.createElement('div');busca.className='fin-show-search';
+      const busca=document.createElement('form');busca.className='fin-show-search';
       const rotulo=document.createElement('label');
-      rotulo.htmlFor='finBuscaShow';rotulo.textContent='Buscar show deste mês';
+      rotulo.htmlFor='finBuscaShow';rotulo.textContent='Buscar show em todos os meses';
       const campo=document.createElement('input');
       campo.type='search';campo.id='finBuscaShow';campo.autocomplete='off';
       campo.placeholder='Cidade, local, data ou músico';
-      busca.append(rotulo,campo);
+      const acoesBusca=document.createElement('div');acoesBusca.className='fin-toolbar-actions';
+      const pesquisar=document.createElement('button');pesquisar.type='submit';pesquisar.textContent='Pesquisar';
+      const limpar=document.createElement('button');limpar.type='button';limpar.className='secondary';limpar.textContent='Limpar busca';
+      const status=document.createElement('p');status.id='finBuscaStatus';status.className='muted';status.setAttribute('role','status');
+      status.textContent='Mostrando os shows do mês de referência.';
+      acoesBusca.append(pesquisar,limpar);
+      busca.append(rotulo,campo,acoesBusca,status);
       const tabela=agenda.querySelector('.fin-table-wrap');
-      if(tabela)agenda.insertBefore(busca,tabela);
-      function filtrar(){
-        const valor=campo.value.toLocaleLowerCase('pt-BR').trim();
-        for(const linha of tabelaAgenda.querySelectorAll('tr')){
-          const selecionavel=Boolean(linha.querySelector('button.selecionar'));
-          linha.hidden=selecionavel&&valor&&!linha.textContent.toLocaleLowerCase('pt-BR').includes(valor);
-        }
-      }
+      if(tabela)agenda.insertBefore(busca,tabela);else agenda.append(busca);
+      function filtrar(){if(typeof desenharAgenda==='function')desenharAgenda();}
+      busca.addEventListener('submit',event=>{event.preventDefault();filtrar();});
       campo.addEventListener('input',filtrar);
-      new MutationObserver(filtrar).observe(tabelaAgenda,{childList:true});
+      limpar.addEventListener('click',()=>{campo.value='';filtrar();campo.focus();});
     }
 
     // Cadastro por show, dividido em passos; todos os formulários originais permanecem.
