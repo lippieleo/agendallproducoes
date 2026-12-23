@@ -311,7 +311,6 @@ $('salvarSenha').onclick=async()=>{const btn=$('salvarSenha');btn.disabled=true;
 $('sair').onclick=async()=>{await db.auth.signOut();location.reload()};
 
 
-const AGENDA_URL='https://api.github.com/repos/lippieleo/site-lippi-e-leo/contents/agenda/shows.json';
 const agNorm=v=>String(v??'').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g,' ');
 const diaLocal=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
 const dinheiro=n=>Math.round((Number(n)||0)*100)/100;
@@ -319,40 +318,66 @@ const soma=(lista,tipo)=>lista.filter(x=>x.tipo===tipo).reduce((v,x)=>v+Number(x
 const fmtData=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):String(d||'');
 const MUSICOS=['André Ferreira','Bruno zebra','Caio boloos','Edilson Lúcio','Ruan augusto'];
 let agendaShows=[],agendaError=null,showEscolhido=null,selectedKey=null,loading=false;
-function agendaKey(s){
- if(s.booking_id)return 'booking:'+s.booking_id;
- if(s.finance_ref)return 'finance:'+s.finance_ref;
- return 'manual:'+encodeURIComponent([s.date,s.city,s.venue,s.time].map(agNorm).join('|'));
+/* Cada show é identificado pelo código da agenda, que não muda quando data, local ou horário são editados. */
+function agendaKey(s){return s.booking_id?'booking:'+s.booking_id:'pub:'+s.pub_id}
+const horaNormal=v=>{const m=String(v||'').match(/(?:^|\D)([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)?/);return m?m[1].padStart(2,'0')+':'+(m[2]||'00'):agNorm(v)};
+const nomeNormal=v=>agNorm(v).replace(/\s*,\s*/g,',').replace(/\s*·\s*/g,' · ');
+function vinculoDireto(item){
+ const key=agendaKey(item);
+ return shows.find(x=>x.agenda_ref===key||(item.booking_id&&x.solicitacao_id===item.booking_id))||null;
+}
+/* Registros antigos não guardam o código da agenda: são reconhecidos por data, cidade e local (e horário, se preciso). */
+function vinculosAntigos(item){
+ const antigo=r=>!r.solicitacao_id&&!/^(booking|pub):/.test(r.agenda_ref||'');
+ const nome=x=>nomeNormal(x.city+' · '+x.venue);
+ const regs=shows.filter(r=>antigo(r)&&r.data_show===item.date&&nomeNormal(r.descricao)===nome(item));
+ if(!regs.length)return [];
+ const iguais=agendaShows.filter(x=>x.date===item.date&&nome(x)===nome(item)&&!vinculoDireto(x));
+ if(regs.length===1&&iguais.length<=1)return regs;
+ const horaRef=r=>{try{return horaNormal(decodeURIComponent(String(r.agenda_ref||'').replace(/^manual:/,'')).split('|')[3])}catch(_){return ''}};
+ const livres=regs.filter(r=>horaRef(r)===horaNormal(item.time)||!iguais.some(x=>horaNormal(x.time)===horaRef(r)));
+ if(!livres.length)return []; // o registro parecido pertence a outro horário do mesmo dia
+ const exatos=regs.filter(r=>horaRef(r)===horaNormal(item.time));
+ if(exatos.length===1&&iguais.filter(x=>horaNormal(x.time)===horaNormal(item.time)).length===1)return exatos;
+ return regs.length>1?regs:[regs[0],null];
 }
 function financeiroDaAgenda(item){
  if(!item)return null;
- const key=agendaKey(item);
- return shows.find(x=>x.agenda_ref===key||(item.booking_id&&x.solicitacao_id===item.booking_id))||null;
+ const direto=vinculoDireto(item);
+ if(direto)return direto;
+ const antigos=vinculosAntigos(item);
+ return antigos.length===1?antigos[0]:null;
 }
 function movDoShow(reg){return reg?lanc.filter(x=>x.caixa_show_id===reg.id):[]}
 function calc(reg){
  const mov=movDoShow(reg),receb=soma(mov,'recebimento'),desp=soma(mov,'despesa'),repass=soma(mov,'repasse');
- const combinado=Number(reg?.cache_contratado||0);
+ const combinado=reg?.cancelado?0:Number(reg?.cache_contratado||0); // show cancelado não tem cachê a receber
  const lucro=receb-desp;
  return {combinado,receb,desp,repass,lucro,receber:Math.max(0,combinado-receb),saldo:lucro-repass,pagosLippi:mov.filter(x=>x.tipo==='repasse'&&x.integrante==='Lippi').reduce((a,x)=>a+Number(x.valor),0),pagosLeo:mov.filter(x=>x.tipo==='repasse'&&x.integrante==='Léo').reduce((a,x)=>a+Number(x.valor),0)};
 }
 async function carregarAgenda(){
  try{
-  const res=await fetch(AGENDA_URL+'?t='+Date.now(),{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
-  if(!res.ok)throw Error('GitHub HTTP '+res.status);
-  const file=await res.json();
-  const bytes=Uint8Array.from(atob(String(file.content||'').replace(/\s/g,'')),c=>c.charCodeAt(0));
-  const arr=JSON.parse(new TextDecoder().decode(bytes));
-  if(!Array.isArray(arr))throw Error('Formato inválido da agenda');
-  const aprovados=await requisicao('/rest/v1/solicitacoes_shows?select=id,data_show,horario_inicio,cidade,local_evento,cache_combinado&status=eq.aprovado&cache_combinado=not.is.null&order=data_show.asc',{auth:true});
-  const novos=aprovados.map(x=>({booking_id:x.id,date:x.data_show,city:x.cidade,venue:x.local_evento,time:String(x.horario_inicio||'').slice(0,5),cache_combinado:x.cache_combinado}));
-  const normalHora=v=>{const m=String(v||'').match(/(?:^|\D)([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)?/);return m?m[1].padStart(2,'0')+':'+(m[2]||'00'):agNorm(v);};
-  const identidade=x=>[x.date,agNorm(x.city).replace(/\s*[,]\s*/g,','),agNorm(x.venue),normalHora(x.time)].join('|');
-  const ids=new Set(novos.map(x=>x.booking_id)),eventos=new Set(novos.map(identidade));
-  const antigos=arr.filter(x=>x&&x.date&&x.city&&x.venue&&!ids.has(x.booking_id)&&!eventos.has(identidade(x)));
-  agendaShows=[...antigos,...novos].sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||'').localeCompare(String(b.time||'')));
+  /* Mesma agenda exibida no site. O cachê aprovado vem das solicitações. */
+  const [publica,aprovados]=await Promise.all([
+   requisicao('/rest/v1/agenda_publica?select=id,date,city,venue,time&order=date.asc,time.asc&limit=1000',{auth:true}),
+   requisicao('/rest/v1/solicitacoes_shows?select=id,cache_combinado&status=eq.aprovado&limit=1000',{auth:true})
+  ]);
+  if(!Array.isArray(publica)||!Array.isArray(aprovados))throw Error('Formato inválido da agenda');
+  if(!publica.length)throw Error('A agenda voltou vazia. Tente novamente.');
+  const cachePorId=new Map(aprovados.map(x=>[x.id,x.cache_combinado]));
+  agendaShows=publica.map(x=>({pub_id:x.id,booking_id:cachePorId.has(x.id)?x.id:null,date:x.date,city:x.city,venue:x.venue,time:x.time,cache_combinado:cachePorId.get(x.id)??null}));
+  aplicarAgendaNosRegistros(new Set([...publica,...aprovados].map(x=>x.id)));
   agendaError=null;
  }catch(err){agendaError=err.message||String(err)}
+}
+/* Só na tela: data atual do show e cancelamento. Nada é gravado e os lançamentos ficam preservados. */
+function aplicarAgendaNosRegistros(ativos){
+ for(const reg of shows)reg.cancelado=Boolean(reg.solicitacao_id&&!ativos.has(reg.solicitacao_id));
+ for(const item of agendaShows){
+  const reg=vinculoDireto(item);
+  if(reg&&!reg.finalizado_em)reg.data_show=item.date;
+ }
+ for(const reg of shows)if(reg.cancelado)reg.descricao=(reg.descricao||'Show')+' (cancelado na agenda)';
 }
 function normalizarBuscaShow(v){
  return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim();
@@ -388,7 +413,7 @@ function extratoGeral(){
  const mes=$('mes').value,ativos=lanc.filter(x=>x.data_lancamento?.startsWith(mes));
  const mesShows=shows.filter(x=>x.data_show?.startsWith(mes));
  const resumo=resumoCaixaMensal(lanc,mes);
- $('totalCache').textContent=money(mesShows.reduce((t,x)=>t+Number(x.cache_contratado||0),0));
+ $('totalCache').textContent=money(mesShows.reduce((t,x)=>t+calc(x).combinado,0));
  $('totalRec').textContent=money(resumo.entradas);
  $('totalDesp').textContent=money(resumo.saidasMes);
  $('saldo').textContent=money(resumo.liquido);
@@ -827,6 +852,7 @@ async function obterRegistro(){
  if(!showEscolhido)throw Error('Selecione primeiro um show da agenda.');
  let reg=financeiroDaAgenda(showEscolhido);
  if(reg){if(reg.finalizado_em)throw Error('O financeiro foi finalizado. Reabra antes de registrar valores.');return reg}
+ if(vinculosAntigos(showEscolhido).length>1)throw Error('Há mais de um show parecido nesta data. Nada foi gravado, para não duplicar o financeiro.');
  const dados={agenda_ref:agendaKey(showEscolhido),descricao:showEscolhido.city+' · '+showEscolhido.venue,data_show:showEscolhido.date,cache_contratado:Number(showEscolhido.cache_combinado??0)||0,...(showEscolhido.booking_id?{solicitacao_id:showEscolhido.booking_id}:{})};
  // Só são criados registros financeiros, nunca uma apresentação na agenda.
  try{await requisicao('/rest/v1/caixa_shows',{method:'POST',auth:true,body:dados})}
