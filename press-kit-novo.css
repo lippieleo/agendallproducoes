@@ -12,7 +12,7 @@
 .acoes .contorno{min-height:50px;border-radius:12px;font-size:16px;text-decoration:none}
 .pk h2{font-size:27px;font-weight:800;font-stretch:112%}
 .palco{border-radius:14px;overflow:hidden;background:#000}
-.palco video{display:block;width:100%;height:min(150vw,620px);object-fit:contain;background:#000}
+.palco video{display:block;width:100%;height:auto;max-height:min(130vw,600px);object-fit:contain;background:#000}
 .lista-videos{display:grid;gap:8px}
 .lista-videos button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:8px 14px;border:1px solid var(--linha);border-radius:12px;background:#1c1a1e;text-align:left;font-weight:600}
 .lista-videos button[aria-pressed=true]{border-color:#ef1734;background:#2b151a}

@@ -21,15 +21,19 @@ document.querySelectorAll('[data-jpg]').forEach(b=>b.onclick=async()=>{
  catch{$('kit-status').textContent='Não foi possível baixar esta foto agora. Tente pela galeria completa.'}finally{b.disabled=false}
 });
 
+const ROTULO={casamento:'Casamento'};
 const TIPOS={prefeituras:'Prefeitura',dvd:'DVD',corporativo:'Corporativo',outros:'Show'};
 const titulo=n=>{const s=n.replace(/--[a-f0-9]{12}\.mp4$/i,'').replace(/\.mp4$/i,'').replace(/-/g,' ').replace(/ (sp|mg|rj|pr)$/i,(_,u)=>', '+u.toUpperCase()).replace(/\bacustico\b/gi,'acústico');return s.replace(/(^|\s)(?!d[aeo]s?\s|e\s)(\S)/g,(_,a,b)=>a+b.toUpperCase()).replace(/\bBb\b/,'BB')};
+/* Vídeos do site oficial, em formato que abre em qualquer aparelho. Os que a produção publicar a partir de 25/12/2026 entram depois deles. */
+const SITE='https://lippieleo.com.br/';
+const DO_SITE=[['dvd','Trecho do DVD','assets-novo-site/dvd-som-deitado.mp4'],['prefeituras','Show em Cabo Verde, MG','videos/cabo-verde.mp4'],['prefeituras','Show em Casa Branca, SP','videos/casa-branca.mp4'],['corporativo','Banco do Brasil na Agrishow','videos/banco-do-brasil-2.mp4'],['casamento','Show em casamento','videos/video-casamento.mp4']].map(([t,nome,c])=>({t,nome,url:SITE+c}));
 async function videos(){
  try{
-  const listas=await Promise.all(Object.keys(TIPOS).map(async t=>(await listar('press-kit-videos',t+'/')).filter(x=>/\.mp4$/i.test(x.name)).map(x=>({t,nome:titulo(x.name),url:PUB+'press-kit-videos/'+t+'/'+encodeURIComponent(x.name)}))));
-  const todos=listas.flat();if(!todos.length)return;$('videos').hidden=false;const v=$('player'),raiz=$('lista-videos');
-  const abrir=(i,tocar)=>{const x=todos[i];$('aviso-video').textContent='';v.src=x.url+'#t=1';v.setAttribute('aria-label',x.nome);$('baixar-video').href=x.url+'?download='+encodeURIComponent(x.nome+'.mp4');[...raiz.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));if(tocar)v.play().catch(()=>{})};
+  const listas=await Promise.all(Object.keys(TIPOS).map(async t=>(await listar('press-kit-videos',t+'/').catch(()=>[])).filter(x=>/\.mp4$/i.test(x.name)&&String(x.created_at||'')>='2026-12-25').map(x=>({t,nome:titulo(x.name),url:PUB+'press-kit-videos/'+t+'/'+encodeURIComponent(x.name)}))));
+  const todos=[...DO_SITE,...listas.flat()];$('videos').hidden=false;const v=$('player'),raiz=$('lista-videos');
+  const abrir=(i,tocar)=>{const x=todos[i];$('aviso-video').textContent='';v.src=x.url+'#t=1';v.setAttribute('aria-label',x.nome);$('baixar-video').href=x.url.startsWith(SITE)?x.url:x.url+'?download='+encodeURIComponent(x.nome+'.mp4');$('baixar-video').target='_blank';[...raiz.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));if(tocar)v.play().catch(()=>{})};
   v.onloadeddata=()=>{if(!v.videoWidth)$('aviso-video').textContent='Este vídeo pode tocar só o som neste aparelho.'};
-  raiz.replaceChildren(...todos.map((x,i)=>{const b=el('button');b.type='button';b.append(el('span','',x.nome),el('small','',TIPOS[x.t]));b.onclick=()=>abrir(i,true);return b}));
+  raiz.replaceChildren(...todos.map((x,i)=>{const b=el('button');b.type='button';b.append(el('span','',x.nome),el('small','',ROTULO[x.t]||TIPOS[x.t]));b.onclick=()=>abrir(i,true);return b}));
   abrir(0,false);
  }catch{}
 }
