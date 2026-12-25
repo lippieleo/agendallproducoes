@@ -1,4 +1,4 @@
-/* Agenda nova (teste). Mesmas fontes da agenda atual: shows, bloqueios e envio de pedidos. */
+/* Agenda pública (index.html): shows, bloqueios e envio de pedidos. */
 (function(){
 'use strict';
 const BASE='https://zcfudytghjsosnpkmgzv.supabase.co';
