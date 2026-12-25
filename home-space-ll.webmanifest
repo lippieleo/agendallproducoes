@@ -1,0 +1,73 @@
+{
+  "id": "/agendallproducoes/home-space-ll",
+  "name": "Home Space | F&L Artistas",
+  "short_name": "Home Space",
+  "description": "O espaço oficial do artista.",
+  "lang": "pt-BR",
+  "start_url": "./app.html?app=ll",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101014",
+  "theme_color": "#101014",
+  "icons": [
+    {
+      "src": "./agenda-ll-icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./agenda-ll-icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./agenda-ll-icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./agenda-ll-icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Aprovações",
+      "url": "./aprovacoes.html",
+      "icons": [
+        {
+          "src": "./agenda-ll-icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Financeiro",
+      "url": "./financeiro.html",
+      "icons": [
+        {
+          "src": "./agenda-ll-icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Agenda",
+      "url": "./",
+      "icons": [
+        {
+          "src": "./agenda-ll-icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
