@@ -1,7 +1,7 @@
 {
   "id": "/agendallproducoes/home-space-ll",
-  "name": "Home Space | F&L Artistas",
-  "short_name": "Home Space",
+  "name": "2L Produções Artísticas",
+  "short_name": "2L Produções",
   "description": "O espaço oficial do artista.",
   "lang": "pt-BR",
   "start_url": "./app.html?app=ll",
@@ -11,25 +11,19 @@
   "theme_color": "#101014",
   "icons": [
     {
-      "src": "./agenda-ll-icone-192.png",
+      "src": "./2l-icone-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./agenda-ll-icone-512.png",
+      "src": "./2l-icone-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./agenda-ll-icone-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "./agenda-ll-icone-512.png",
+      "src": "./2l-icone-mascara-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -41,7 +35,7 @@
       "url": "./aprovacoes.html",
       "icons": [
         {
-          "src": "./agenda-ll-icone-192.png",
+          "src": "./2l-icone-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -52,7 +46,7 @@
       "url": "./financeiro.html",
       "icons": [
         {
-          "src": "./agenda-ll-icone-192.png",
+          "src": "./2l-icone-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -63,7 +57,7 @@
       "url": "./",
       "icons": [
         {
-          "src": "./agenda-ll-icone-192.png",
+          "src": "./2l-icone-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
