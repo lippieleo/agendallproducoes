@@ -48,3 +48,7 @@ body.pn{background:#111012!important;color:#fff;font:16px/1.4 Archivo,system-ui,
 .pn :focus-visible{outline:3px solid #fff!important;outline-offset:2px}
 @media(min-width:700px){.pn-atalhos{grid-template-columns:repeat(4,1fr)}}
 .pn #login h2{margin-bottom:12px}.pn #login a{color:#fff}
+/* entrada com senha */
+.pn #login form>button{width:100%;min-height:48px;margin-top:4px}
+.pn .login-links{display:grid;justify-items:start;margin:10px 0 0}
+.pn .gate .login-links button{min-height:44px;padding:6px 0;border:0;background:transparent;color:#fff;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-align:left}
